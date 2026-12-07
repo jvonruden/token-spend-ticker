@@ -5,7 +5,7 @@ import type { StatsRow } from '../types'
 import { createLedger, replyCost, withCost, withTotal } from './cost'
 import type { CostReading } from './cost'
 import { withElapsed } from './elapsed'
-import { clipLabel, columnWidths, runningRow, turnRow, withModel } from './format'
+import { clipLabel, columnWidths, runningRow, turnRow, withModel, wrappable } from './format'
 import { KEPT_REPLIES, makeRoom, shed } from './history'
 import { measure, total, UNFINISHED } from './meter'
 import type { Measurement } from './meter'
@@ -271,7 +271,7 @@ export const register: Register = on => {
             <Box width={width.rate}>
               <Text size="footnote" weight="semibold" tabular>{row.rate}</Text>
             </Box>
-            <Text size="footnote" dimColor tabular>{row.detail}</Text>
+            <Text size="footnote" dimColor tabular>{wrappable(row.detail)}</Text>
           </Box>
         ))}
       </Box>

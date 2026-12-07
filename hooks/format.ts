@@ -1,5 +1,5 @@
 import type { StatsRow } from '../types'
-import type { Totals } from './meter'
+import type { Tokens, Totals } from './meter'
 
 export type EndReason = 'answer' | 'aborted' | 'refusal' | 'error'
 
@@ -12,6 +12,10 @@ const ENDINGS: Record<EndReason, string | undefined> = {
 
 const grouped = (count: number): string => String(count).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
+/** The three kinds of token, each billed on its own: input / cache / output, no words. */
+export const tokenFigures = (tokens: Tokens): string =>
+  [tokens.input, tokens.cache, tokens.output].map(grouped).join(' / ')
+
 /** The rate and the notes for some totals: what was measured, and what was left out and why. */
 const figures = (totals: Totals): { rate: string; notes: string[] } => {
   const measured = totals.requests - totals.excluded
@@ -19,11 +23,11 @@ const figures = (totals: Totals): { rate: string; notes: string[] } => {
     return { rate: 'no rate', notes: [`unavailable: ${totals.reasons.join(', ') || 'no request was measured'}`] }
   }
   const seconds = totals.ms / 1000
-  const notes = [`${grouped(totals.tokens)} tok`, `${seconds.toFixed(1)} s`]
+  const notes = [`${tokenFigures(totals)}`, `${seconds.toFixed(1)} s`]
   if (totals.excluded > 0) {
     notes.push(`${totals.excluded} of ${totals.requests} requests excluded: ${totals.reasons.join(', ')}`)
   }
-  return { rate: `${(totals.tokens / seconds).toFixed(1)} tok/s`, notes }
+  return { rate: `${(totals.output / seconds).toFixed(1)} tok/s`, notes }
 }
 
 /** The row for one measured turn: the main conversation's, or one subagent run's. */
@@ -45,6 +49,13 @@ export const withModel = (row: StatsRow, totals: Totals): StatsRow => ({
   ...row,
   detail: `${row.detail} · ${totals.models.length === 0 ? 'model ?' : totals.models.map(shortModel).join(' + ')}`,
 })
+
+/**
+ * A row's detail as drawn: only the ` · ` between figures can break a line, so a group
+ * such as `41 / 612 / 3` or `≈$0.36 | ≈$0.36` always stays whole on one line.
+ */
+export const wrappable = (detail: string): string =>
+  detail.split(' · ').map(part => part.replace(/ /g, ' ')).join(' · ')
 
 /** The longest label drawn, in characters; a longer name is cut and ends in an ellipsis. */
 export const LABEL_LIMIT = 20

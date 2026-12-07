@@ -11,9 +11,9 @@ How the plugin measures, what it draws, and what it rests on. The README covers 
 ## 1. What it shows
 Claude Code does not show how fast a reply was generated, what that reply alone cost, how long each tool ran, or which model each subagent used. The plugin draws those under every reply:
 
-    ⚡ main                101.6 tok/s   887 tok · 8.7 s · ⏱ 17.9 s · ≈$0.19 · total ≈$0.19 · opus-5-5
+    ⚡ main                101.6 tok/s   41 / 612,440 / 887 · 8.7 s · ⏱ 17.9 s · ≈$0.19 | ≈$0.19 · opus-5-5
        ↳ PowerShell        5.7 s         1 call
-       Summarize b.txt     103.6 tok/s   163 tok · 1.6 s · tools 7 ms · ≈$0.12 · haiku-5-5
+       Summarize b.txt     103.6 tok/s   9 / 5,120 / 163 · 1.6 s · tools 7 ms · ≈$0.12 · haiku-5-5
        Summarize runner    no rate       still running
 
 It shows nothing Claude Code already shows, such as the plan's 5-hour and weekly usage.
@@ -24,6 +24,8 @@ It shows nothing Claude Code already shows, such as the plan's 5-hour and weekly
 |---|---|
 | Turn | One run of the main conversation, whether started by a message or a wake-up |
 | Model request | One `turn.step`; a turn that uses tools has several |
+| Input tokens | `usage.input_tokens`, the new input not served from the cache, summed over measured requests |
+| Cache tokens | `usage.cache_read_input_tokens` + `usage.cache_creation_input_tokens`, summed over measured requests; both are billed, at different rates |
 | Output tokens | `usage.output_tokens` as the API reports it, thinking included, summed over measured requests |
 | Response time | Per request, from the request being sent to its stop chunk, so the initial wait and thinking are included; summed over the turn |
 | Tokens per second | Output tokens / response time (the ratio of the sums) |
@@ -42,10 +44,10 @@ Every amount is Claude Code's own estimate, computed on the machine at API list 
 
 | Case | Display |
 |---|---|
-| Main requests measured | `main` row: rate, tokens, response time, `⏱` elapsed, reply amount, `total`, model |
+| Main requests measured | `main` row: rate, `input / cache / output` tokens, response time, `⏱` elapsed, reply amount `|` session total, model |
 | Tool used | `↳ Name` row: total time, calls, longest (if several), failed, not timed |
 | No timing hooks ran this session | Tool rows show `no time` and end `org plan blocks timing` |
-| Subagent finished | Its own row, named by its task (else `subagent` and part of its id): rate, tokens, time, `tools` time if any, amount, model |
+| Subagent finished | Its own row, named by its task (else `subagent` and part of its id): rate, `input / cache / output` tokens, time, `tools` time if any, amount, model |
 | Subagent still running when the reply ends | Its own row: `still running` |
 | Some requests excluded | The row says how many and why |
 | None measured | `no rate` and why |
@@ -59,6 +61,7 @@ Every amount is Claude Code's own estimate, computed on the machine at API list 
 - Labels are cut at 20 characters with `…`; the stored row keeps the full name.
 - The label and rate columns fit their longest entry on the rows. In the terminal a character is a cell, plus a two-cell gap. In the desktop app and VS Code, text is proportional and narrower (about 7 px a character against about 8 px a cell), so the columns are 0.88 of that, rounded up, plus one.
 - Small text, a semibold rate and dimmed figures.
+- The detail wraps only at ` · `: spaces inside a figure group are drawn as no-break spaces, so `a / b / c` and `≈$x | ≈$y` stay whole. The stored rows keep ordinary spaces.
 
 ## 4. How it works
 1. `turn.step`: pass every chunk through unchanged; record timing, usage and model per request, per turn and per agent. For a subagent, read its cost after each request.
@@ -76,8 +79,8 @@ Every amount is Claude Code's own estimate, computed on the machine at API list 
 | `types/index.d.ts` | Session state contract |
 | `hooks/hooks.json` | Names the hooks module |
 | `hooks/register.tsx` | Wires the hooks and draws the rows |
-| `hooks/meter.ts` | Pure: measurements to totals, with models |
-| `hooks/format.ts` | Pure: totals to rows; model names, label cutting, column widths |
+| `hooks/meter.ts` | Pure: measurements to totals (input, cache, output), with models |
+| `hooks/format.ts` | Pure: totals to rows; token figures, line breaking, model names, label cutting, column widths |
 | `hooks/cost.ts` | Pure: amounts, a reply's amount, each subagent's latest figure |
 | `hooks/tools.ts` | Pure: tool calls to rows and to a subagent's tool time |
 | `hooks/elapsed.ts` | Pure: the elapsed time and its `⏱` |
@@ -96,6 +99,7 @@ Every amount is Claude Code's own estimate, computed on the machine at API list 
 | Tool time from `PostToolUse`, not `tool.call` or `tool.run` | The mod interface says hooking those changes how some tools run |
 | Tool calls also read from the conversation | On Team and Enterprise logins, Claude Code withholds `classic.*` hooks from plugins a person installs themselves |
 | Amounts marked `≈`, no wording | An estimate, not a bill; one character keeps the row short |
+| Three exact token figures, no words, `|` between reply amount and total | Output alone looked wrong beside an amount that is mostly input and cache (a 12-request reply: 3,174 output tokens, ≈$0.36). Billing rates differ, so the kinds are shown, not summed; the row stays short without labels, and the README gives the order |
 | The plugin never changes the model's request or response | A display tool must not affect the work |
 | No network, no processes, no dependencies | Anyone can read what it touches |
 

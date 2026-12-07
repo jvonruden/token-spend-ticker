@@ -15,7 +15,7 @@ export const withCost = (row: StatsRow, usd: number | undefined): StatsRow => ({
 
 export const withTotal = (row: StatsRow, usd: number | undefined): StatsRow => ({
   ...row,
-  detail: `${row.detail} · total ${cents(usd)}`,
+  detail: `${row.detail} | ${cents(usd)}`,
 })
 
 /** The session's total and the subagents' part of it, read at one moment. */
