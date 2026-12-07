@@ -1,0 +1,7 @@
+# Written by Claude Code when it loads the mod or works in this folder
+.claude/
+.claude-plugin/types/
+CLAUDE.local.md
+
+# Installed by npm install
+node_modules/

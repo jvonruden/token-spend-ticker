@@ -1,0 +1,16 @@
+{
+  "name": "token-spend-ticker",
+  "private": true,
+  "description": "Development tooling for the Token Spend Ticker Claude Code plugin. The plugin itself has no dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "node scripts/typecheck.mjs",
+    "test": "node scripts/claude.mjs plugin test .",
+    "validate": "node scripts/claude.mjs plugin validate .",
+    "check": "npm run typecheck && npm run validate && npm run test"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

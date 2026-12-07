@@ -1,0 +1,8 @@
+{
+  "name": "token-spend-ticker",
+  "version": "0.1.0",
+  "description": "Tokens per second and estimated spend under each Claude reply",
+  "author": { "name": "jvonruden" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,6 @@
+{
+  "name": "token-spend-ticker",
+  "description": "Tokens per second and estimated spend under each Claude reply",
+  "owner": { "name": "jvonruden" },
+  "plugins": [{ "name": "token-spend-ticker", "source": "./" }]
+}
