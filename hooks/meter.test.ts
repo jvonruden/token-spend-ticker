@@ -1,19 +1,24 @@
 import { expect, test } from 'claude-code/testing'
 
-import { clipLabel, columnWidths, runningRow, shortModel, turnRow, withModel } from './format'
+import { clipLabel, columnWidths, runningRow, shortModel, turnRow, withModel, wrappable } from './format'
 import { measure, total, UNFINISHED } from './meter'
 import type { Totals } from './meter'
 import type { EndReason } from './format'
 
 const rowsFor = (totals: Totals, end: EndReason) => [turnRow('main', totals, end)]
 
-const usage = (output_tokens: number) => ({ output_tokens })
+const usage = (output_tokens: number, input_tokens = 0, cache_read_input_tokens = 0, cache_creation_input_tokens = 0) => ({
+  input_tokens,
+  output_tokens,
+  cache_read_input_tokens,
+  cache_creation_input_tokens,
+})
 
 test('the rate is the ratio of the sums over the requests', () => {
   const totals = total(new Map([[0, measure(usage(100), 1000)], [1, measure(usage(1148), 19000)]]))
 
   expect(rowsFor(totals, 'answer')).toEqual([
-    { label: 'main', rate: '62.4 tok/s', detail: '1,248 tok · 20.0 s' },
+    { label: 'main', rate: '62.4 tok/s', detail: '0 / 0 / 1,248 · 20.0 s' },
   ])
 })
 
@@ -21,7 +26,7 @@ test('a request without usage is excluded from both sums and named', () => {
   const totals = total(new Map([[0, measure(usage(50), 500)], [1, measure(null, 9000)]]))
 
   expect(rowsFor(totals, 'answer')[0]?.detail).toBe(
-    '50 tok · 0.5 s · 1 of 2 requests excluded: no usage reported',
+    '0 / 0 / 50 · 0.5 s · 1 of 2 requests excluded: no usage reported',
   )
 })
 
@@ -36,7 +41,7 @@ test('requests that were never seen count as excluded', () => {
   const row = rowsFor(total(new Map([[2, measure(usage(30), 1000)]])), 'error')[0]
 
   expect(row?.detail).toBe(
-    '30 tok · 1.0 s · 2 of 3 requests excluded: measurement started mid-turn · turn ended in error',
+    '0 / 0 / 30 · 1.0 s · 2 of 3 requests excluded: measurement started mid-turn · turn ended in error',
   )
 })
 
@@ -54,7 +59,7 @@ test('a subagent run gets its own row under its name', () => {
   expect(turnRow('Summarize b', totals, 'aborted')).toEqual({
     label: 'Summarize b',
     rate: '50.0 tok/s',
-    detail: '500 tok · 10.0 s · turn interrupted',
+    detail: '0 / 0 / 500 · 10.0 s · turn interrupted',
   })
 })
 
@@ -97,7 +102,7 @@ test('model ids are shortened, and unknown ones are shown as they are', () => {
 })
 
 test('the model goes last on the row; two models are both named, none says so', () => {
-  const row = { label: 'main', rate: 'r', detail: '887 tok · 8.7 s · $0.19' }
+  const row = { label: 'main', rate: 'r', detail: '1 / 2 / 887 · 8.7 s · $0.19' }
   const two = total(
     new Map([
       [0, { ...measure(usage(10), 100), model: 'claude-opus-5-5' }],
@@ -105,8 +110,8 @@ test('the model goes last on the row; two models are both named, none says so', 
     ]),
   )
 
-  expect(withModel(row, two).detail).toBe('887 tok · 8.7 s · $0.19 · opus-5-5 + sonnet-5-5')
-  expect(withModel(row, total(new Map([[0, measure(usage(10), 100)]]))).detail).toBe('887 tok · 8.7 s · $0.19 · model ?')
+  expect(withModel(row, two).detail).toBe('1 / 2 / 887 · 8.7 s · $0.19 · opus-5-5 + sonnet-5-5')
+  expect(withModel(row, total(new Map([[0, measure(usage(10), 100)]]))).detail).toBe('1 / 2 / 887 · 8.7 s · $0.19 · model ?')
 })
 
 test('a long name is cut at 20 characters with an ellipsis, a short one is untouched', () => {
@@ -116,3 +121,24 @@ test('a long name is cut at 20 characters with an ellipsis, a short one is untou
   expect(clipLabel('x'.repeat(20))).toBe('x'.repeat(20))
 })
 
+
+test('input, cache and output are summed separately over the requests; cache is reads plus writes', () => {
+  const totals = total(
+    new Map([
+      [0, measure(usage(100, 41203, 600000, 12000), 1000)],
+      [1, measure(usage(74, 5, 612440, 0), 1000)],
+    ]),
+  )
+
+  expect(rowsFor(totals, 'answer')[0]).toEqual({
+    label: 'main',
+    rate: '87.0 tok/s',
+    detail: '41,208 / 1,224,440 / 174 · 2.0 s',
+  })
+})
+
+test('only the separators between figures can break a line', () => {
+  expect(wrappable('1 / 2 / 3 · 8.7 s · ⏱ 17.9 s · ≈$0.19 | ≈$0.36 · opus-5-5')).toBe(
+    '1 / 2 / 3 · 8.7 s · ⏱ 17.9 s · ≈$0.19 | ≈$0.36 · opus-5-5',
+  )
+})

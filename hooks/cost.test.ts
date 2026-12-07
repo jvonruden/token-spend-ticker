@@ -14,7 +14,7 @@ test('amounts are shown in cents, rounded up', () => {
 test('a row ends with its amount and the total', () => {
   const row = { label: 'main', rate: 'r', detail: 'd' }
 
-  expect(withTotal(withCost(row, 0.0974), 1.2).detail).toBe('d · ≈$0.10 · total ≈$1.20')
+  expect(withTotal(withCost(row, 0.0974), 1.2).detail).toBe('d · ≈$0.10 | ≈$1.20')
 })
 
 test('a reply costs the session gain less the subagents gain', () => {

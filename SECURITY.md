@@ -47,7 +47,7 @@ You don't have to take this list on trust. `claude plugin validate .` reads the 
 
 | What | When | What it takes from it |
 | --- | --- | --- |
-| Each model request's stream | While Claude answers | When the request was sent and ended, the output token count and the model name from the final usage report. Every piece of the response is passed on unchanged; its text is not looked at |
+| Each model request's stream | While Claude answers | When the request was sent and ended, the input, cache-read, cache-write and output token counts and the model name from the final usage report. Every piece of the response is passed on unchanged; its text is not looked at |
 | Each message stored in the conversation | As Claude Code stores it | For tool calls: the tool's name, the call's id, and whether it failed. For replies: the message's id, and whether it has any text. Not the text, and not tool inputs or outputs |
 | The reply text | When a reply ends and when it is drawn | A fingerprint (its length and a short code worked out from it), used only to match the reply to its totals. The text itself is not kept |
 | The last 1 MB of the session's transcript file | Once after each reply | It looks for the one line with the reply's id and takes the API message id from it. Nothing else in the file is used or kept |
@@ -74,11 +74,11 @@ This is one whole entry, for a reply that ran two tools and a subagent. The mess
 {
   "msg_01AbCdEfGhIjKlMnOpQrStUv:767-d361b80": [
     { "label": "main", "rate": "84.4 tok/s",
-      "detail": "1,581 tok · 18.7 s · ⏱ 29.7 s · ≈$0.24 · total ≈$0.25 · sonnet-5-5" },
+      "detail": "3 / 41,200 / 1,581 · 18.7 s · ⏱ 29.7 s · ≈$0.24 | ≈$0.25 · sonnet-5-5" },
     { "label": "↳ PowerShell", "rate": "6.4 s", "detail": "2 calls · longest 5.7 s" },
     { "label": "↳ Read", "rate": "9 ms", "detail": "1 call · 1 failed" },
     { "label": "Summarize lake file", "rate": "116.2 tok/s",
-      "detail": "368 tok · 3.2 s · tools 51 ms · ≈$0.01 · haiku-5-5" }
+      "detail": "2 / 5,120 / 368 · 3.2 s · tools 51 ms · ≈$0.01 · haiku-5-5" }
   ]
 }
 ```

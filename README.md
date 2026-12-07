@@ -20,18 +20,18 @@ Claude Code tells you little about each reply as it happens. The ticker puts the
 
 ## What the rows mean
 
-    ⚡ main                101.6 tok/s   887 tok · 8.7 s · ⏱ 17.9 s · ≈$0.19 · total ≈$0.19 · opus-5-5
+    ⚡ main                101.6 tok/s   41 / 612,440 / 887 · 8.7 s · ⏱ 17.9 s · ≈$0.19 | ≈$0.19 · opus-5-5
        ↳ PowerShell        5.7 s         1 call
        ↳ Read              28 ms         2 calls · longest 24 ms · 1 failed
-       Summarize lake file 85.5 tok/s    123 tok · 1.4 s · tools 7 ms · ≈$0.12 · haiku-5-5
+       Summarize lake file 85.5 tok/s    9 / 5,120 / 123 · 1.4 s · tools 7 ms · ≈$0.12 · haiku-5-5
 
 **Rate (`tok/s`):** output tokens divided by the time from each model request being sent to the end of its response, summed over the turn. Thinking and the initial wait count; tool run time does not. Requests that cannot be measured are left out and named on the row.
 
-**`tok`:** the output tokens the rate is made from, then the time they took.
+**Tokens (`input / cache / output`):** three figures, always in that order, each exact and summed over the turn's model requests. They are billed at different rates, so they are not added together. Input is the new input, cache is what was read from or written to the prompt cache (re-read on every request, so it is usually by far the largest), and output is what the model generated, thinking included. The rate is made from the output figure and the time that took, which follows.
 
 **`⏱`:** how long the whole turn took, tools and gaps included.
 
-**Dollar amounts (`≈`):** what that reply would cost at Anthropic's API list prices, in dollars and cents, rounded up. The `main` row adds `total`, the session's total so far. The `≈` marks every amount as an **estimate, not a bill**:
+**Dollar amounts (`≈`):** what that reply would cost at Anthropic's API list prices, in dollars and cents, rounded up. The `main` row adds the session's total so far after a `|`: reply amount, then total. The `≈` marks every amount as an **estimate, not a bill**:
 
 - It is Claude Code's own figure, worked out on your machine from the token counts at API list price, or at the rates your organization's admin set in managed settings (`modelPricing`). It can be higher or lower than what is actually charged.
 - **On a Pro, Max, Team or Enterprise plan you are not charged per token**: usage inside your plan's allowance costs nothing extra. There, read the amount as how heavy a reply was at API prices, useful for comparing replies, subagents and models, not as money spent.
@@ -45,6 +45,8 @@ Claude Code tells you little about each reply as it happens. The ticker puts the
 **Tool rows (`↳`):** one per tool used in the reply, with its total run time (without permission prompts), how many calls, the longest when there were several, and how many failed. Calls that ran at the same time are each counted in full.
 
 **Subagents:** each gets its own row, named after its task, on the first reply after it finishes, with its own rate, amount, tool time and model. One still running when a reply ends is listed as `still running`. Each finished run is reported once; one that finishes after the last reply is not shown.
+
+A long row wraps only at the ` · ` between figures, so the three token figures and the two amounts are never split across lines.
 
 Names longer than 20 characters are cut with `…`. A row that ends with `matched by text` could not be tied to its reply by id; two identical replies could then share figures.
 

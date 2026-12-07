@@ -52,8 +52,8 @@ const engine = (on: On) => {
     const usage = {
       input_tokens: 1,
       output_tokens: model.tokens,
-      cache_read_input_tokens: 0,
-      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 20,
+      cache_creation_input_tokens: 3,
       model: e.model,
     }
     yield { kind: 'stop', stopReason: 'end_turn', usage }
@@ -92,7 +92,7 @@ const drawn = async ($: Engine, requestId: string, text: string) => {
     props: { text, isFirstOfReply: true },
   })
   // The elapsed time and amounts are cut off here, so these tests read the measured figures.
-  const texts = (await ui.findAll({ type: 'Text' })).map(found => found.text.replace(/ · ⏱ [^·]*?(?= ·|$)/, '').replace(/ · ≈?\$(\d+\.\d{2}|\?)( · total ≈?\$(\d+\.\d{2}|\?))?/, ''))
+  const texts = (await ui.findAll({ type: 'Text' })).map(found => found.text.replace(/ /g, ' ').replace(/ · ⏱ [^·]*?(?= ·|$)/, '').replace(/ · ≈?\$(\d+\.\d{2}|\?)( \| ≈?\$(\d+\.\d{2}|\?))?/, ''))
   await ui.unmount()
   return texts
 }
@@ -106,7 +106,7 @@ const priced = async ($: Engine, requestId: string, text: string) => {
     surface: 'desktop',
     props: { text, isFirstOfReply: true },
   })
-  const texts = (await ui.findAll({ type: 'Text' })).map(found => found.text)
+  const texts = (await ui.findAll({ type: 'Text' })).map(found => found.text.replace(/ /g, ' '))
   await ui.unmount()
   return texts
 }
@@ -128,8 +128,8 @@ test('each row shows its own amount, and main shows the total', async ($, on) =>
 
   const texts = await priced($, 'msg_1-t0', 'done')
 
-  expect(texts).toContain('100 tok · 1.0 s · ⏱ 0.0 s · ≈$0.10 · total ≈$0.13 · m')
-  expect(texts).toContain('100 tok · 1.0 s · ≈$0.03 · m')
+  expect(texts).toContain('1 / 23 / 100 · 1.0 s · ⏱ 0.0 s · ≈$0.10 | ≈$0.13 · m')
+  expect(texts).toContain('1 / 23 / 100 · 1.0 s · ≈$0.03 · m')
 })
 
 test('a reply whose start was missed shows no amount of its own', async ($, on) => {
@@ -138,7 +138,7 @@ test('a reply whose start was missed shows no amount of its own', async ($, on) 
   await stored($, model, 'row-1', 'msg_1', 'done')
   await finish($, 't1', 'done')
 
-  expect(await priced($, 'msg_1-t0', 'done')).toContain('100 tok · 1.0 s · ⏱ 0.0 s · $? · total ≈$0.10 · m')
+  expect(await priced($, 'msg_1-t0', 'done')).toContain('1 / 23 / 100 · 1.0 s · ⏱ 0.0 s · $? | ≈$0.10 · m')
 })
 
 test('a turn shows the rate over all its requests, tool time left out', async ($, on) => {
@@ -154,7 +154,7 @@ test('a turn shows the rate over all its requests, tool time left out', async ($
   const texts = await drawn($, 'msg_1-t0', 'done')
 
   expect(texts).toContain('150.0 tok/s')
-  expect(texts).toContain('600 tok · 4.0 s · m')
+  expect(texts).toContain('2 / 46 / 600 · 4.0 s · m')
 })
 
 test('identical replies keep their own figures, matched by message id', async ($, on) => {
@@ -166,8 +166,8 @@ test('identical replies keep their own figures, matched by message id', async ($
     await finish($, turnId, 'Done.')
   }
 
-  expect(await drawn($, 'msg_row-1-t0', 'Done.')).toContain('100 tok · 1.0 s · m')
-  expect(await drawn($, 'msg_row-2-t0', 'Done.')).toContain('300 tok · 1.0 s · m')
+  expect(await drawn($, 'msg_row-1-t0', 'Done.')).toContain('1 / 23 / 100 · 1.0 s · m')
+  expect(await drawn($, 'msg_row-2-t0', 'Done.')).toContain('1 / 23 / 300 · 1.0 s · m')
 })
 
 test('a reply whose message id cannot be read is matched by text and says so', async ($, on) => {
@@ -177,7 +177,7 @@ test('a reply whose message id cannot be read is matched by text and says so', a
   model.transcript.length = 0
   await finish($, 't1', 'done')
 
-  expect(await drawn($, 'unknown-id', 'done')).toContain(`100 tok · 1.0 s · m${BY_TEXT}`)
+  expect(await drawn($, 'unknown-id', 'done')).toContain(`1 / 23 / 100 · 1.0 s · m${BY_TEXT}`)
 })
 
 test('every piece of the response passes through', async ($, on) => {
@@ -212,7 +212,7 @@ test('each finished subagent has its own row and is reported once', async ($, on
   await finish($, 't2', 'second')
 
   const first = await drawn($, 'msg_1-t0', 'first')
-  for (const value of ['Summarize a', '200.0 tok/s', '1,000 tok · 5.0 s · m', 'Summarize b', '50.0 tok/s', '500 tok · 10.0 s · m']) {
+  for (const value of ['Summarize a', '200.0 tok/s', '1 / 23 / 1,000 · 5.0 s · m', 'Summarize b', '50.0 tok/s', '1 / 23 / 500 · 10.0 s · m']) {
     expect(first).toContain(value)
   }
   expect(first.indexOf('Summarize b')).toBeLessThan(first.indexOf('Summarize a'))
@@ -275,7 +275,7 @@ test('rows are kept in the mod store under the message id', async ($, on) => {
 
 test('a reply from an earlier process draws its kept rows', async ($, on) => {
   const model = engine(on)
-  model.store.set(`msg_9:${replyKey('from before')}`, [{ label: 'main', rate: '70.0 tok/s', detail: '70 tok · 1.0 s' }])
+  model.store.set(`msg_9:${replyKey('from before')}`, [{ label: 'main', rate: '70.0 tok/s', detail: '0 / 0 / 70 · 1.0 s' }])
 
   expect(await drawn($, 'msg_9-t0', 'from before')).toContain('70.0 tok/s')
 })
@@ -290,8 +290,8 @@ test('each row ends with the model that served it, a subagent on its own', async
 
   const texts = await drawn($, 'msg_1-t0', 'done')
 
-  expect(texts).toContain('100 tok · 1.0 s · opus-5-5')
-  expect(texts).toContain('100 tok · 1.0 s · haiku-5-5')
+  expect(texts).toContain('1 / 23 / 100 · 1.0 s · opus-5-5')
+  expect(texts).toContain('1 / 23 / 100 · 1.0 s · haiku-5-5')
 })
 
 test('rows matched only by text are not kept', async ($, on) => {
@@ -351,7 +351,7 @@ test('a subagent tool time is on that subagent row, not the main rows', async ($
 
   const texts = await drawn($, 'msg_1-t0', 'done')
 
-  expect(texts).toContain('100 tok \u00b7 1.0 s \u00b7 tools 40 ms \u00b7 m')
+  expect(texts).toContain('1 / 23 / 100 \u00b7 1.0 s \u00b7 tools 40 ms \u00b7 m')
   expect(texts).not.toContain('\u21b3 Read')
 })
 
